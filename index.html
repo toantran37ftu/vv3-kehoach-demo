@@ -1135,13 +1135,6 @@ button.undk{font-family:inherit;cursor:pointer}
 .fchip.att{margin:2px 0 6px}.fchip .x{border:none;background:none;cursor:pointer;font-size:16px;color:#64748b;padding:0 2px}
 </style>
 <div id="app"></div>
-<div class="guide" id="guide" role="complementary" aria-label="Hướng dẫn demo">
- <div class="gh"><b>Flow demo</b><span><button class="gs-go" onclick="__guide.go()">Đến màn này</button> <button onclick="__guide.toggle()" aria-label="Thu gọn / mở rộng">Thu gọn</button></span></div>
- <div class="gb2"><div class="gs-t"></div><div class="gs-d"></div></div>
- <div class="gf"><button class="gs-p" onclick="__guide.prev()">‹ Bước trước</button><button class="gs-n" onclick="__guide.next()">Bước sau ›</button></div>
- <div class="gs-dots"></div>
- <div class="gs-store">Dữ liệu tự lưu trên trình duyệt này · <button onclick="__store.exportJson()">Xuất</button> <button onclick="__store.importJson()">Nhập</button> <button onclick="__store.reset()">Xoá, về mẫu</button></div>
-</div>
 <script>
 // ---- lưu dữ liệu: khôi phục từ localStorage
 (function () {
@@ -1241,6 +1234,15 @@ window.__START = "AIChat";
     const t = document.createElement('template'); t.innerHTML = P[cur].tpl;
     proc(t.content, {});
     window.__rendering = true; root.replaceChildren(t.content); window.__rendering = false;
+    const side = root.querySelector('nav.side');
+    if (side) {
+      const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Dữ liệu đã lưu'; side.appendChild(g);
+      [['⤓ Xuất dữ liệu', 'exportJson', 'Tải file JSON chứa toàn bộ dữ liệu đã nhập'], ['⤒ Nhập dữ liệu', 'importJson', 'Nạp lại file JSON đã xuất'], ['↺ Xoá, về dữ liệu mẫu', 'reset', 'Xoá dữ liệu đã lưu trên trình duyệt này']].forEach(([t, fn, tip]) => {
+        const it = document.createElement('a'); it.className = 'it'; it.textContent = t; it.title = tip; it.setAttribute('role', 'button'); it.tabIndex = 0; it.style.cursor = 'pointer';
+        it.addEventListener('click', () => window.__store[fn]()); it.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.__store[fn](); });
+        side.appendChild(it);
+      });
+    }
     window.scrollTo(0, wy);
     const els = root.querySelectorAll('.tw,.ov'); scr.forEach((v, i) => { if (els[i]) { els[i].scrollLeft = v[0]; els[i].scrollTop = v[1]; } });
     Object.keys(sels).forEach((kk) => { const e = root.querySelector('select[data-k="' + kk + '"]'); if (e && Array.from(e.options).some((o) => o.value === sels[kk])) e.value = sels[kk]; });
@@ -1297,8 +1299,10 @@ window.__START = "AIChat";
   };
   document.addEventListener('DOMContentLoaded', () => {
     const dots = document.querySelector('#guide .gs-dots');
+    if (dots) {
     F.forEach((s, j) => { const b = document.createElement('button'); b.textContent = j + 1; b.title = s.title; b.onclick = () => window.__guide.jump(j); dots.appendChild(b); });
     if (window.innerWidth < 700) document.getElementById('guide').classList.add('min');
+    }
     go(location.hash.slice(1) || window.__START);
   });
 })();
