@@ -1310,6 +1310,26 @@ window.__START = "AIChat";
     if (!inst[name]) { const C = (0, eval)('(' + P[name].js + ')'); inst[name] = new C(); const sv = window.__SAVED && window.__SAVED.p && window.__SAVED.p[name]; if (sv) inst[name].state = sv; }
     return inst[name];
   }
+  const DMIN = '2026-01-01', DMAX = '2099-12-31';
+  // vẽ lại nhưng giữ nguyên ô ngày đang gõ (và các thẻ bọc nó): thay ô mới thì con trỏ nhảy về số đầu
+  function keepDate(root, frag, a) {
+    if (!a || a.type !== 'date' || !root.contains(a)) return false;
+    const up = (e, top) => { const l = []; for (; e && e !== top; e = e.parentNode) l.unshift(e); return l; };
+    const nw = frag.querySelector('[data-k="' + a.dataset.k + '"]'); if (!nw) return false;
+    const op = up(a, root), np = up(nw, frag);
+    if (op.length !== np.length || op.some((e, i) => e.tagName !== np[i].tagName) || nw.type !== 'date' || a.getAttribute('aria-label') !== nw.getAttribute('aria-label')) return false;
+    let po = root, pn = frag;
+    op.forEach((o, i) => {
+      const n = np[i];
+      Array.from(po.childNodes).forEach((c) => { if (c !== o) po.removeChild(c); });
+      while (pn.firstChild !== n) po.insertBefore(pn.firstChild, o);
+      while (n.nextSibling) po.appendChild(n.nextSibling);
+      Array.from(o.attributes).forEach((x) => { if (!n.hasAttribute(x.name)) o.removeAttribute(x.name); });
+      Array.from(n.attributes).forEach((x) => { if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); });
+      o.__h = n.__h; po = o; pn = n;
+    });
+    return true;
+  }
   const hid = (s) => s.replace(/\{\{([^}]+)\}\}/, '$1').trim();
   function render() {
     const root = document.getElementById('app');
@@ -1329,6 +1349,7 @@ window.__START = "AIChat";
       return v;
     };
     const interp = (str, scope) => str.replace(/\{\{([^}]+)\}\}/g, (m, e) => { const v = get(e, scope); return typeof v === 'function' ? '' : (v == null ? '' : String(v)); });
+    const on = (n, ev, fn) => { (n.__h = n.__h || {})[ev] = fn; return (e) => n.__h && n.__h[ev] && n.__h[ev](e); };
     const proc = (node, scope) => {
       for (const n of Array.from(node.childNodes)) {
         if (n.nodeType === 3) { if (n.nodeValue.indexOf('{{') >= 0) n.nodeValue = interp(n.nodeValue, scope); continue; }
@@ -1367,11 +1388,16 @@ window.__START = "AIChat";
               if (ev === 'pointerdown') { n.addEventListener('pointerdown', (e) => { window.__dragK = n.dataset.k; fn(e); }); }
               else if (ev === 'pointermove' || ev === 'pointerup') { n['__' + ev] = fn; }
               else if (ev === 'blur') n.addEventListener('blur', (e) => { if (!window.__rendering) setTimeout(() => fn(e), 150); });
-              else n.addEventListener(ev, fn);
+              else if (ev === 'input' && n.type === 'date') { const h = on(n, ev, fn); n.addEventListener(ev, (e) => { if (!n.value || (n.value >= DMIN && n.value <= DMAX)) h(e); }); } // đang gõ dở năm (0002, 0020…) thì chưa ghi nhận
+              else n.addEventListener(ev, on(n, ev, fn));
             }
             continue;
           }
           if (a.value.indexOf('{{') >= 0) n.setAttribute(a.name, interp(a.value, scope));
+        }
+        if (tag === 'input' && n.type === 'date') {
+          n.min = DMIN; n.max = DMAX;
+          n.addEventListener('blur', () => { if (!window.__rendering && n.value && (n.value < DMIN || n.value > DMAX)) n.value = n.getAttribute('value') || ''; }); // năm ngoài khoảng: trả về ngày trước đó
         }
         if (tag === 'a') { const h = n.getAttribute('href') || ''; const m = h.match(/^([A-Za-z]+)\.dc\.html/); if (m) { n.setAttribute('href', '#' + m[1]); } }
         proc(n, scope);
@@ -1380,7 +1406,7 @@ window.__START = "AIChat";
     };
     const t = document.createElement('template'); t.innerHTML = P[cur].tpl;
     proc(t.content, {});
-    window.__rendering = true; root.replaceChildren(t.content); window.__rendering = false;
+    window.__rendering = true; const kept = keepDate(root, t.content, act); if (!kept) root.replaceChildren(t.content); window.__rendering = false;
     const side = root.querySelector('nav.side');
     if (side) {
       const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Dữ liệu đã lưu'; side.appendChild(g);
@@ -1396,7 +1422,7 @@ window.__START = "AIChat";
     const els = root.querySelectorAll('.tw,.ov'); scr.forEach((v, i) => { if (els[i]) { els[i].scrollLeft = v[0]; els[i].scrollTop = v[1]; } });
     Object.keys(sels).forEach((kk) => { const e = root.querySelector('select[data-k="' + kk + '"]'); if (e && Array.from(e.options).some((o) => o.value === sels[kk])) e.value = sels[kk]; });
     root.querySelectorAll('select[value]').forEach((e) => { e.value = e.getAttribute('value'); });
-    if (fk) { const e = root.querySelector('[data-k="' + fk + '"]'); if (e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT')) { window.__rendering = true; e.focus(); window.__rendering = false; try { if (s0 != null) e.setSelectionRange(s0, s1); } catch (er) {} } }
+    if (fk && !kept) { const e = root.querySelector('[data-k="' + fk + '"]'); if (e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT')) { window.__rendering = true; e.focus(); window.__rendering = false; try { if (s0 != null) e.setSelectionRange(s0, s1); } catch (er) {} } }
     if (window.innerWidth < 960) { const a = root.querySelector('.side .it.on'); if (a && a.parentNode.scrollTo) a.parentNode.scrollTo({ left: a.offsetLeft - 40 }); }
     updateGuide();
     saveSoon();
